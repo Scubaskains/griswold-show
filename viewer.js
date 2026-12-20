@@ -18,28 +18,50 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   if (!code) { status('This link is missing the house code. Scan the sign again.'); return; }
 
-  let peer = null, conn = null, retry = 1500, msgTimer = null;
-  const send = m => { if (conn && conn.open) try { conn.send(m); } catch (e) { /* reconnects */ } };
+  let peer = null, conn = null, retry = 1500, msgTimer = null, laterTimer = null;
+  const send = m => {
+    if (conn && conn.open) { try { conn.send(m); return; } catch (e) { /* reconnects */ } }
+    say(false, navigator.onLine === false ? 'Your phone has no internet right now. Check your signal.' : 'Not connected to the show right now. Try again in a moment.');
+  };
+  // Plain words for each problem (owner, Dec 19: "as proactive as we can for
+  // both the user and the viewer"). The page keeps trying by itself.
+  const NO_PHONE_NET = 'Your phone lost its internet. Check your signal or Wi-Fi. This page keeps trying by itself.';
+  const NO_SHOW = 'The show cannot take picks right now. The lights may still be on, so enjoy the show! This page keeps trying by itself.';
+  const offline = () => navigator.onLine === false;
   function connect() {
+    clearTimeout(laterTimer); laterTimer = null;
+    if (offline()) { $('#box').hidden = true; status(NO_PHONE_NET); return later(); }
     if (!peer || peer.destroyed) {
+      status('Finding the show...');
       peer = new window.Peer(opts);
       peer.on('open', connect);
       peer.on('error', e => {
-        if (e.type === 'peer-unavailable') status('The show is not on right now. Come back when the lights are on.');
+        if (offline() || e.type === 'network') status(NO_PHONE_NET);
+        else if (e.type === 'peer-unavailable') status(NO_SHOW);
         else status('Trying to reach the show...');
         if (e.type !== 'peer-unavailable') { try { peer.destroy(); } catch (x) { /* fine */ } }
         later();
       });
+      peer.on('disconnected', () => { if (!peer.destroyed) try { peer.reconnect(); } catch (x) { /* fine */ } });
       return;
     }
-    if (!peer.open) return;
+    if (!peer.open) return later();
+    if (conn && conn.open) return;
     const c = peer.connect('gv-' + code, { reliable: true });
     c.on('open', () => { conn = c; retry = 1500; send({ t: 'hi', phone }); });
     c.on('data', show);
-    const lost = () => { if (conn === c) conn = null; $('#box').hidden = true; status('Lost the show. Trying again...'); later(); };
+    const lost = () => { if (conn !== c && conn) return; conn = null; $('#box').hidden = true; status(offline() ? NO_PHONE_NET : 'Lost touch with the show. Trying again by itself...'); later(); };
     c.on('close', lost); c.on('error', lost);
   }
-  function later() { setTimeout(connect, retry); retry = Math.min(15000, retry * 1.6); }
+  function later() { if (laterTimer) return; laterTimer = setTimeout(connect, retry); retry = Math.min(15000, retry * 1.6); }
+  // The phone's own internet comes back: try right away.
+  window.addEventListener('online', () => {
+    retry = 1500;
+    if (conn && conn.open) { status('Finding the show...'); return send({ t: 'hi', phone }); } // still linked: ask for the page again
+    if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (x) { /* fine */ }
+    connect();
+  });
+  window.addEventListener('offline', () => { $('#box').hidden = true; status(NO_PHONE_NET); });
 
   function say(ok, text) {
     $('#msg').textContent = text || ''; $('#msg').className = ok ? '' : 'no';
