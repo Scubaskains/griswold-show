@@ -50,12 +50,30 @@
     const s = left ? Math.max(0, Math.round(left.s - (Date.now() - left.at) / 1000)) : null;
     $('#left').textContent = s === null ? '' : s > 0 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left' : 'Ending';
   }
-  setInterval(tick, 1000);
+  let sparkleUntil = 0;
+  function sparkleTick() {
+    const w = Math.ceil((sparkleUntil - Date.now()) / 1000);
+    $('#sparkle').disabled = w > 0;
+    $('#sparkleNote').textContent = w > 0 ? 'Ready again in ' + w + ' seconds.' : 'Tap to make the house twinkle.';
+  }
+  setInterval(() => { tick(); sparkleTick(); }, 1000);
   function show(m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'msg') return say(m.ok, m.text);
     if (m.t !== 'view') return;
+    // The charity button shows even while the show rests.
+    $('#charityBox').hidden = !(m.charity && /^https:\/\//.test(m.charity.url));
+    if (m.charity && /^https:\/\//.test(m.charity.url)) {
+      $('#charityText').textContent = 'This show raises money for ' + m.charity.name + '.';
+      $('#charityLink').textContent = 'Give to ' + m.charity.name; $('#charityLink').href = m.charity.url;
+    }
     if (!m.open) { $('#box').hidden = true; status(m.why || 'The show is resting. Come back when the lights are on.'); return; }
+    // Sparkle: a short wait between sparkles, counted down here.
+    $('#sparkleBox').hidden = !m.sparkle;
+    if (m.sparkle) { sparkleUntil = Date.now() + m.sparkle.wait * 1000; sparkleTick(); }
+    $('#msgBox').hidden = !(m.messages && m.messages.length);
+    const ml = (m.messages || []).map(t => '<li class="msg"><button data-msg="' + esc(t) + '">' + esc(t) + '</button></li>').join('');
+    if ($('#msgs').innerHTML !== ml) $('#msgs').innerHTML = ml;
     status(m.house ? 'Welcome to ' + m.house + '!' : 'Welcome!');
     $('#box').hidden = false;
     $('#now').textContent = m.now || 'Getting the next song ready';
@@ -81,6 +99,8 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.place) { const n = +b.dataset.place; say(true, n === 1 ? 'Already picked! It plays next.' : 'Already picked! It is number ' + n + ' in line.'); }
     else if (b.id === 'like') send({ t: 'like' });
+    else if (b.id === 'sparkle') send({ t: 'sparkle' });
+    else if (b.dataset.msg) send({ t: 'message', text: b.dataset.msg });
     else if (b.dataset.pick) send({ t: 'pick', id: b.dataset.pick });
     else if (b.dataset.vote) send({ t: 'vote', id: b.dataset.vote });
   });

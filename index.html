@@ -36,6 +36,13 @@ ol{margin:0;padding-left:22px}
 .mine{background:#fff3d1;border:2px solid var(--amber);border-radius:12px;padding:10px 14px;font-weight:700;margin:12px 0 0}
 button.inline{border-color:var(--green);color:var(--green);background:var(--card);font-size:15px}
 .tag{font-size:14px;font-weight:700;color:var(--muted)}
+.sparkle{display:flex;align-items:center;gap:14px}
+button.big{font-size:20px;padding:12px 26px;min-height:56px}
+.btnlink{display:inline-block;text-decoration:none;font-weight:700;border-radius:999px;border:2px solid var(--green);background:var(--green);color:#fff;padding:12px 20px}
+.btnlink:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+li.msg{padding:6px 0;border-top:1px solid var(--line)}
+li.msg:first-child{border-top:0}
+li.msg button{width:100%;text-align:left;border-radius:12px}
 #msg.no{color:var(--red)}
 </style>
 </head>
@@ -53,7 +60,10 @@ button.inline{border-color:var(--green);color:var(--green);background:var(--card
     <section id="lineBox" hidden><h2>Coming up</h2><div class="card"><ol id="line"></ol></div></section>
     <section id="pickBox" hidden><h2>Pick a song</h2><p class="small">One pick each song. It plays after the song now.</p><div class="card"><ul id="songs"></ul></div></section>
     <section id="voteBox" hidden><h2>Vote for the next song</h2><p class="small">One vote each song. The most votes plays next.</p><div class="card"><ul id="options"></ul></div></section>
+    <section id="sparkleBox" hidden><div class="card sparkle"><button class="primary big" id="sparkle">Sparkle!</button><span class="small" id="sparkleNote">Tap to make the house twinkle.</span></div></section>
+    <section id="msgBox" hidden><h2>Send a message to the trees</h2><p class="small">Tap one. It shows on the trees for everyone to see.</p><div class="card"><ul id="msgs"></ul></div></section>
   </div>
+  <section id="charityBox" hidden><div class="card charity"><p class="small" id="charityText"></p><a id="charityLink" class="btnlink" target="_blank" rel="noopener noreferrer"></a></div></section>
   <p class="small">Please stay in your car, keep the road clear, and turn off your headlights.</p>
 </main>
 <script src="peerjs.min.js"></script>
