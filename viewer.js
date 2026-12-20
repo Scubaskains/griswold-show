@@ -50,6 +50,12 @@
     const s = left ? Math.max(0, Math.round(left.s - (Date.now() - left.at) / 1000)) : null;
     $('#left').textContent = s === null ? '' : s > 0 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left' : 'Ending';
   }
+  $('#suggestForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('#suggestText').value.trim();
+    if (!t) { $('#suggestText').focus(); return; }
+    send({ t: 'suggest', text: t.slice(0, 60) }); $('#suggestText').value = '';
+  });
   let sparkleUntil = 0;
   function sparkleTick() {
     const w = Math.ceil((sparkleUntil - Date.now()) / 1000);
@@ -67,6 +73,7 @@
       $('#charityText').textContent = 'This show raises money for ' + m.charity.name + '.';
       $('#charityLink').textContent = 'Give to ' + m.charity.name; $('#charityLink').href = m.charity.url;
     }
+    $('#suggestBox').hidden = !m.suggest;
     if (!m.open) { $('#box').hidden = true; status(m.why || 'The show is resting. Come back when the lights are on.'); return; }
     // Sparkle: a short wait between sparkles, counted down here.
     $('#sparkleBox').hidden = !m.sparkle;
