@@ -41,30 +41,46 @@
   }
   function later() { setTimeout(connect, retry); retry = Math.min(15000, retry * 1.6); }
 
+  function say(ok, text) {
+    $('#msg').textContent = text || ''; $('#msg').className = ok ? '' : 'no';
+    clearTimeout(msgTimer); msgTimer = setTimeout(() => { $('#msg').textContent = ''; }, 8000);
+  }
+  let left = null;
+  function tick() {
+    const s = left ? Math.max(0, Math.round(left.s - (Date.now() - left.at) / 1000)) : null;
+    $('#left').textContent = s === null ? '' : s > 0 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left' : 'Ending';
+  }
+  setInterval(tick, 1000);
   function show(m) {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'msg') {
-      $('#msg').textContent = m.text || ''; $('#msg').className = m.ok ? '' : 'no';
-      clearTimeout(msgTimer); msgTimer = setTimeout(() => { $('#msg').textContent = ''; }, 8000);
-      return;
-    }
+    if (m.t === 'msg') return say(m.ok, m.text);
     if (m.t !== 'view') return;
     if (!m.open) { $('#box').hidden = true; status(m.why || 'The show is resting. Come back when the lights are on.'); return; }
     status(m.house ? 'Welcome to ' + m.house + '!' : 'Welcome!');
     $('#box').hidden = false;
     $('#now').textContent = m.now || 'Getting the next song ready';
+    // Time left in the song now, counted down here between updates.
+    left = typeof m.left === 'number' ? { s: m.left, at: Date.now() } : null; tick();
+    // This phone's own pick, while it waits.
+    $('#mine').hidden = !m.mine;
+    if (m.mine) $('#mine').textContent = m.mine.place === 1 ? 'Your song is up next: ' + m.mine.name : 'Your song: ' + m.mine.name + ', number ' + m.mine.place + ' in line';
     $('#like').setAttribute('aria-pressed', String(!!m.liked)); $('#like').disabled = !m.now || m.liked;
     $('#like').textContent = m.liked ? 'Thanks!' : 'Thumbs up';
     $('#lineBox').hidden = !m.line.length;
     $('#line').innerHTML = m.line.map(n => '<li>' + esc(n) + '</li>').join('');
     $('#pickBox').hidden = m.mode !== 'requests';
-    $('#songs').innerHTML = m.songs.map(s => '<li class="song"><span>' + esc(s.name) + '</span><button class="primary" data-pick="' + esc(s.id) + '"' + (s.ok && !m.picked ? '' : ' disabled') + '>Pick</button></li>').join('');
+    // Each song once. A song already picked shows its place in line; tapping it says so.
+    $('#songs').innerHTML = m.songs.map(s => '<li class="song"><span>' + esc(s.name) + '</span>' + (
+      s.playing ? '<span class="tag">Playing now</span>'
+        : s.place ? '<button class="inline" data-place="' + s.place + '">' + (s.place === 1 ? 'Up next' : '#' + s.place + ' in line') + '</button>'
+          : '<button class="primary" data-pick="' + esc(s.id) + '"' + (s.ok && !m.picked ? '' : ' disabled') + '>Pick</button>') + '</li>').join('');
     $('#voteBox').hidden = m.mode !== 'voting';
     $('#options').innerHTML = m.options.map(s => '<li class="song"><span>' + esc(s.name) + ' <span class="votes">' + s.votes + (s.votes === 1 ? ' vote' : ' votes') + '</span></span><button class="primary" data-vote="' + esc(s.id) + '" aria-pressed="' + (m.voted === s.id) + '"' + (m.voted ? ' disabled' : '') + '>' + (m.voted === s.id ? 'Voted' : 'Vote') + '</button></li>').join('');
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (b.id === 'like') send({ t: 'like' });
+    if (b.dataset.place) { const n = +b.dataset.place; say(true, n === 1 ? 'Already picked! It plays next.' : 'Already picked! It is number ' + n + ' in line.'); }
+    else if (b.id === 'like') send({ t: 'like' });
     else if (b.dataset.pick) send({ t: 'pick', id: b.dataset.pick });
     else if (b.dataset.vote) send({ t: 'vote', id: b.dataset.vote });
   });

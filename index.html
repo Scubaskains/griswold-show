@@ -33,6 +33,9 @@ li.song:first-child{border-top:0}
 .votes{font-size:14px;color:var(--muted)}
 ol{margin:0;padding-left:22px}
 #msg{min-height:1.4em;font-weight:700;color:var(--green)}
+.mine{background:#fff3d1;border:2px solid var(--amber);border-radius:12px;padding:10px 14px;font-weight:700;margin:12px 0 0}
+button.inline{border-color:var(--green);color:var(--green);background:var(--card);font-size:15px}
+.tag{font-size:14px;font-weight:700;color:var(--muted)}
 #msg.no{color:var(--red)}
 </style>
 </head>
@@ -42,9 +45,10 @@ ol{margin:0;padding-left:22px}
   <p class="small" id="status" role="status">Finding the show...</p>
   <div id="box" hidden>
     <div class="card now">
-      <div><div class="small">Playing now</div><b id="now">...</b></div>
+      <div><div class="small">Playing now</div><b id="now">...</b><div class="small" id="left"></div></div>
       <button id="like" aria-pressed="false" aria-label="Thumbs up for this song">Thumbs up</button>
     </div>
+    <p class="mine" id="mine" hidden></p>
     <p id="msg" role="status" aria-live="polite"></p>
     <section id="lineBox" hidden><h2>Coming up</h2><div class="card"><ol id="line"></ol></div></section>
     <section id="pickBox" hidden><h2>Pick a song</h2><p class="small">One pick each song. It plays after the song now.</p><div class="card"><ul id="songs"></ul></div></section>
