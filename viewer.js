@@ -7,6 +7,10 @@
   // Test hook: ?peer=host:port uses a local PeerJS server instead of the free one.
   const p = params.get('peer');
   const opts = p ? { host: p.split(':')[0], port: +p.split(':')[1] || 9000, path: '/', secure: false, debug: 0 } : { debug: 0 };
+  // A step that never finishes starts again (owner, Dec 20: a phone stayed on
+  // "Finding the show" for good).
+  let tries = 0, stuckTimer = null;
+  const STEP_WAIT = 15000; // a step that has not finished by now is started again
   // This phone's own name, so each phone gets one pick a round.
   let phone = '';
   try { phone = localStorage.getItem('griswold-viewer') || ''; } catch (e) { /* private browsing */ }
@@ -32,10 +36,16 @@
     clearTimeout(laterTimer); laterTimer = null;
     if (offline()) { $('#box').hidden = true; status(NO_PHONE_NET); return later(); }
     if (!peer || peer.destroyed) {
-      status('Finding the show...');
+      tries++;
+      status(tries > 1 ? 'Still looking for the show. Trying again...' : 'Finding the show...');
       peer = new window.Peer(opts);
-      peer.on('open', connect);
+      // Step 1: reach the helper that introduces this phone to the house.
+      const mine = peer;
+      clearTimeout(stuckTimer);
+      stuckTimer = setTimeout(() => { if (peer === mine && !mine.open) { try { mine.destroy(); } catch (x) { /* fine */ } connect(); } }, STEP_WAIT);
+      peer.on('open', () => { clearTimeout(stuckTimer); connect(); });
       peer.on('error', e => {
+        clearTimeout(stuckTimer);
         if (offline() || e.type === 'network') status(NO_PHONE_NET);
         else if (e.type === 'peer-unavailable') status(NO_SHOW);
         else status('Trying to reach the show...');
@@ -47,8 +57,18 @@
     }
     if (!peer.open) return later();
     if (conn && conn.open) return;
+    // Step 2: call the house.
+    if ($('#status').textContent !== NO_SHOW) status(tries > 1 ? 'Calling the show again...' : 'Calling the show...');
     const c = peer.connect('gv-' + code, { reliable: true });
-    c.on('open', () => { conn = c; retry = 1500; send({ t: 'hi', phone }); });
+    clearTimeout(stuckTimer);
+    stuckTimer = setTimeout(() => {
+      if (c.open || conn === c) return;
+      // The call never went through: start over.
+      try { c.close(); } catch (x) { /* fine */ }
+      try { peer.destroy(); } catch (x) { /* fine */ }
+      connect();
+    }, STEP_WAIT);
+    c.on('open', () => { clearTimeout(stuckTimer); conn = c; retry = 1500; tries = 0; send({ t: 'hi', phone }); });
     c.on('data', show);
     const lost = () => { if (conn !== c && conn) return; conn = null; $('#box').hidden = true; status(offline() ? NO_PHONE_NET : 'Lost touch with the show. Trying again by itself...'); later(); };
     c.on('close', lost); c.on('error', lost);
