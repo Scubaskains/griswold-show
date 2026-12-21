@@ -22,9 +22,16 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   if (!code) { status('This link is missing the house code. Scan the sign again.'); return; }
 
+  // Our own go-between first (owner, Dec 21, 2026: some phone companies block
+  // the direct line). The direct PeerJS line is only for houses that have not
+  // updated yet. Test hook: ?relay=<wss address>, or ?relay=off.
+  const RELAY = params.get('relay') === 'off' ? '' : params.get('relay') || 'wss://griswold-relay.griswold-a68075.workers.dev/';
+  let ws = null, link = '', wsRetry = 1500, wsTimer = null, wsPing = null, useDirect = !RELAY;
   let peer = null, conn = null, retry = 1500, msgTimer = null, laterTimer = null;
+  const linked = () => link === 'relay' ? !!(ws && ws.readyState === 1) : !!(conn && conn.open);
   const send = m => {
-    if (conn && conn.open) { try { conn.send(m); return; } catch (e) { /* reconnects */ } }
+    if (link === 'relay' && ws && ws.readyState === 1) { try { ws.send(JSON.stringify(m)); return; } catch (e) { /* reconnects */ } }
+    if (link === 'peer' && conn && conn.open) { try { conn.send(m); return; } catch (e) { /* reconnects */ } }
     say(false, navigator.onLine === false ? 'Your phone has no internet right now. Check your signal.' : 'Not connected to the show right now. Try again in a moment.');
   };
   // Plain words for each problem (owner, Dec 19: "as proactive as we can for
@@ -32,9 +39,49 @@
   const NO_PHONE_NET = 'Your phone lost its internet. Check your signal or Wi-Fi. This page keeps trying by itself.';
   const NO_SHOW = 'The show cannot take picks right now. The lights may still be on, so enjoy the show! This page keeps trying by itself.';
   const offline = () => navigator.onLine === false;
+  function relayConnect() {
+    if (!RELAY || ws || offline()) return;
+    clearTimeout(wsTimer); wsTimer = null;
+    let w;
+    try { w = ws = new WebSocket(RELAY + 'view/' + code); } catch (e) { ws = null; useDirect = true; return; }
+    // No answer in time: the direct line gets a try too, and this tries again.
+    const slow = setTimeout(() => { if (ws === w && w.readyState !== 1) { try { w.close(); } catch (x) { /* fine */ } } }, 10000);
+    w.onopen = () => { clearTimeout(slow); clearInterval(wsPing); wsPing = setInterval(() => { try { w.send('ping'); } catch (x) { /* fine */ } }, 25000); };
+    w.onmessage = e => {
+      if (ws !== w || e.data === 'pong') return;
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m && m.t === '_house') {
+        if (m.on) { if (!(link === 'peer' && conn && conn.open)) useRelay(); }
+        else {
+          // The house is not on the go-between: maybe it has not updated, so try the direct line.
+          useDirect = true;
+          if (link === 'relay') { link = ''; $('#box').hidden = true; status(NO_SHOW); }
+          if (!linked()) connect();
+        }
+        return;
+      }
+      if (link === 'relay') show(m);
+    };
+    w.onclose = () => {
+      clearTimeout(slow); if (ws !== w) return;
+      ws = null; clearInterval(wsPing); useDirect = true;
+      if (link === 'relay') { link = ''; $('#box').hidden = true; status(offline() ? NO_PHONE_NET : 'Lost touch with the show. Trying again by itself...'); }
+      wsTimer = setTimeout(() => { wsTimer = null; relayConnect(); }, wsRetry); wsRetry = Math.min(15000, wsRetry * 1.6);
+      if (!linked()) connect();
+    };
+  }
+  function useRelay() {
+    link = 'relay'; wsRetry = 1500; retry = 1500; tries = 0;
+    clearTimeout(stuckTimer); clearTimeout(laterTimer); laterTimer = null;
+    if (peer) { try { peer.destroy(); } catch (x) { /* fine */ } peer = null; conn = null; }
+    send({ t: 'hi', phone });
+  }
   function connect() {
     clearTimeout(laterTimer); laterTimer = null;
     if (offline()) { $('#box').hidden = true; status(NO_PHONE_NET); return later(); }
+    relayConnect();
+    if (link === 'relay') return;
+    if (!useDirect) { if (!/Finding|looking/.test($('#status').textContent)) status('Finding the show...'); return; }
     if (!peer || peer.destroyed) {
       tries++;
       status(tries > 1 ? 'Still looking for the show. Trying again...' : 'Finding the show...');
@@ -68,16 +115,17 @@
       try { peer.destroy(); } catch (x) { /* fine */ }
       connect();
     }, STEP_WAIT);
-    c.on('open', () => { clearTimeout(stuckTimer); conn = c; retry = 1500; tries = 0; send({ t: 'hi', phone }); });
-    c.on('data', show);
-    const lost = () => { if (conn !== c && conn) return; conn = null; $('#box').hidden = true; status(offline() ? NO_PHONE_NET : 'Lost touch with the show. Trying again by itself...'); later(); };
+    c.on('open', () => { clearTimeout(stuckTimer); if (link === 'relay') { try { c.close(); } catch (x) { /* fine */ } return; } conn = c; link = 'peer'; retry = 1500; tries = 0; send({ t: 'hi', phone }); });
+    c.on('data', m => { if (link === 'peer' && conn === c) show(m); });
+    const lost = () => { if (conn !== c && conn) return; conn = null; if (link === 'relay') return; link = ''; $('#box').hidden = true; status(offline() ? NO_PHONE_NET : 'Lost touch with the show. Trying again by itself...'); later(); };
     c.on('close', lost); c.on('error', lost);
   }
   function later() { if (laterTimer) return; laterTimer = setTimeout(connect, retry); retry = Math.min(15000, retry * 1.6); }
   // The phone's own internet comes back: try right away.
   window.addEventListener('online', () => {
     retry = 1500;
-    if (conn && conn.open) { status('Finding the show...'); return send({ t: 'hi', phone }); } // still linked: ask for the page again
+    wsRetry = 1500;
+    if (linked()) { status('Finding the show...'); return send({ t: 'hi', phone }); } // still linked: ask for the page again
     if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (x) { /* fine */ }
     connect();
   });
@@ -153,6 +201,6 @@
     else if (b.dataset.pick) send({ t: 'pick', id: b.dataset.pick });
     else if (b.dataset.vote) send({ t: 'vote', id: b.dataset.vote });
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !(conn && conn.open)) { retry = 1500; connect(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !linked()) { retry = 1500; wsRetry = 1500; connect(); } });
   connect();
 })();
