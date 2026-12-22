@@ -1,0 +1,40 @@
+/* Griswold design system tokens (Day theme by default, Night under data-theme=night).
+   Values come from the Griswold design system's tokens.json. */
+@font-face{font-family:"Bungee";src:url(../vendor/fonts/Bungee-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo";src:url(../vendor/fonts/archivo.woff2) format("woff2");font-weight:400 800;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(../vendor/fonts/plexmono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(../vendor/fonts/plexmono-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(../vendor/fonts/plexmono-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{
+  /* Day theme: the one the owner's style guide shows. */
+  --surface-000:#fbf5ea;--surface-100:#ffffff;--surface-200:#f2eadb;
+  --line:#dccfb8;--line-strong:#8a7a60;
+  --ink:#1c140c;--ink-muted:#5e5243;
+  --amber:#ffb21a;--on-amber:#1f1300;--filament:#8f5500;
+  --red:#c8102e;--on-red:#ffffff;--green:#08783a;--on-green:#ffffff;--blue:#1559d6;--on-blue:#ffffff;
+  --hazard:#ffd60a;--on-hazard:#141000;--focus:#1559d6;
+  --status-live:var(--green);--status-overload:var(--hazard);--status-tripped:var(--red);--status-info:var(--blue);
+  --font-display:Bungee,Impact,"Arial Black",sans-serif;
+  --font-sans:Archivo,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-12:48px;--space-16:64px;
+  --radius-sm:6px;--radius-md:12px;--radius-lg:20px;--radius-bulb:999px;
+  --glow-amber:0 2px 0 #8f5500,0 6px 16px #8f550033;
+  --glow-red:none;--glow-green:none;--glow-blue:none;
+  --lift:0 4px 16px #1c140c1f;
+  --border-hair:1px;--border-control:2px;--border-heavy:3px;
+  color-scheme:light;
+}
+/* Night theme, kept for later: <html data-theme="night">. */
+:root[data-theme="night"]{
+  --surface-000:#0a0d17;--surface-100:#121726;--surface-200:#1c2236;
+  --line:#2e3752;--line-strong:#6b7799;
+  --ink:#fff4de;--ink-muted:#aab1c7;
+  --filament:#ffc24d;
+  --red:#ff4a57;--on-red:#1f0306;--green:#2ee07a;--on-green:#04170b;--blue:#4d9bff;--on-blue:#04122b;
+  --focus:#ffd60a;
+  --glow-amber:0 0 0 1px #ffb21a66,0 0 24px #ffb21a59,0 0 64px #ffb21a26;
+  --glow-red:0 0 16px #ff4a5766;--glow-green:0 0 16px #2ee07a66;--glow-blue:0 0 16px #4d9bff66;
+  --lift:0 8px 24px #00000080;
+  color-scheme:dark;
+}

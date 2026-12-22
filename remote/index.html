@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Griswold Remote</title>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/griswold.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="phone">
+  <div class="phonetop"><span class="logo-slot" id="phoneMark"></span><div class="status"><span class="gw-badge gw-badge--off" id="dot"><span class="gw-badge__shape" aria-hidden="true"></span><span id="dotWord">Off</span></span><span id="statusText">Connecting to your computer…</span></div></div>
+  <div id="promptBox"></div>
+  <div class="home" id="home">
+    <h1 class="sr-only">Griswold</h1>
+    <div class="phonehero"><div class="bignum" id="bulbs"></div><p id="summary"></p></div>
+    <div class="section" id="showSec">
+      <h2>Showtime</h2>
+      <div class="gw-master phonemaster">
+        <div class="gw-master__caption" id="masterCap">Whole house</div>
+        <button type="button" role="switch" aria-checked="false" class="gw-switch gw-switch--master" id="play" aria-label="Light it up"><span class="gw-switch__word" id="playWord" aria-hidden="true">Off</span><span class="gw-switch__thumb" aria-hidden="true"></span></button>
+      </div>
+      <p id="now">Nothing playing.</p>
+      <p id="viewersWarn" class="showon-warn" role="alert" hidden></p>
+      <div id="treeHere" hidden>
+        <p class="small"><b>Show it here:</b> tap one to put it on the pixel trees at this spot in the song. Griswold remembers it.</p>
+        <div class="pair" id="treeHereBtns"></div>
+        <p class="small muted" id="treeHereMsg" role="status"></p>
+      </div>
+      <div class="pair">
+        <button class="btn big" id="next" data-icon="chevron-right">Next song</button>
+        <button class="btn big" id="stop" data-icon="power">Power down</button>
+      </div>
+      <div class="slider"><span>Less Griswold</span><input type="range" id="mood" min="0" max="100" aria-label="Less Griswold to more Griswold"><span>More</span></div>
+      <label class="field">Brightness <input type="range" id="bright" min="10" max="100"></label>
+    </div>
+    <div class="section" id="setupSec">
+      <h2 id="setupTitle">Set up your lights</h2>
+      <button class="btn primary big" id="addStrand" data-icon="plus">Add a prop</button>
+      <h3 class="subhead">Your props</h3>
+      <div class="groups" id="strands"></div>
+      <div class="pair">
+        <button class="btn" id="addFace">Add singing faces</button>
+        <button class="btn" id="testWave" data-icon="zap">Test it: wave</button>
+      </div>
+      <button class="btn" id="testEach" data-icon="check">Test it: check each prop</button>
+      <button class="btn" id="walkYard" data-icon="map-pin">Walk the yard (new year)</button>
+    </div>
+    <details class="section" id="moreSec"><summary><b>House photos and yard map</b> <span class="small muted" id="moreSum"></span></summary>
+      <div class="photo-pair">
+        <span class="small muted">Add a house photo</span>
+        <label class="btn big" data-icon="camera">Use the camera<input type="file" class="photoIn" accept="image/*" capture="environment"></label>
+        <label class="btn big">Choose a saved photo<input type="file" class="photoIn" accept="image/*" multiple></label>
+      </div>
+      <div class="photo-pair">
+        <span class="small muted">Yard map: in the Google Maps app, switch to Satellite, zoom in on your yard, and take a screenshot.</span>
+        <label class="btn big" id="mapLabel" data-icon="map-pin"><span>Add the yard map screenshot</span><input type="file" id="mapIn" accept="image/*"></label>
+      </div>
+    </details>
+    <details class="section" id="fxSec"><summary><b>See each effect</b></summary>
+      <p class="small muted">Tap one to watch it on your house. Tap it again to stop.</p>
+      <div id="fxList"></div>
+    </details>
+    <details class="section" id="voiceSec"><summary><b>Reading out loud</b></summary>
+      <p class="small muted">Every question is read to you. Answering by voice works on the computer for now.</p>
+      <div id="voicePref"></div>
+    </details>
+    <details class="section" id="checksSec"><summary><b>Something not right?</b></summary>
+      <button class="btn big" id="testAll" data-icon="bulb">Turn on every light</button>
+      <button class="btn big" id="allOff" data-icon="power">Turn everything off</button>
+      <button class="btn big" id="fixColors">Colors look wrong?</button>
+      <button class="btn big" id="checkConn" data-netcheck data-icon="zap">Check the phone connection</button>
+    </details>
+  </div>
+</div>
+<div class="lostlink" id="lostLink" role="alert" hidden>
+  <div class="lostcard">
+    <span class="gw-badge gw-badge--overload"><span class="gw-badge__shape" aria-hidden="true"></span>No connection</span>
+    <h2>Lost connection to your computer</h2>
+    <p id="lostTry">Trying again…</p>
+    <p class="small">Walk back toward the house, where the Wi-Fi reaches. This goes away by itself when the phone is back. Your lights stay as they are.</p>
+    <button type="button" class="undo" data-netcheck>Check what is wrong</button>
+  </div>
+</div>
+<div class="netcheck" id="netcheck" role="dialog" aria-modal="true" aria-labelledby="ncTitle" hidden>
+  <div class="nccard">
+    <div class="nchead"><h2 id="ncTitle">Connection check</h2><button type="button" class="btn" id="ncDone">Done</button></div>
+    <p class="ncverdict" id="ncVerdict" aria-live="polite">Checking each step…</p>
+    <ol class="ncsteps" id="ncSteps"></ol>
+    <div class="pair"><button type="button" class="btn" id="ncAgain">Check again</button><button type="button" class="btn" id="ncCopy">Copy the results</button></div>
+    <h3 class="subhead">Test the backup for real</h3>
+    <ol class="nctest">
+      <li>Keep this page open. Do not reload it.</li>
+      <li>Swipe down from the top right corner of the phone and tap the Wi-Fi symbol to turn Wi-Fi off. Cellular data must be on.</li>
+      <li>Wait 20 seconds and watch "Backup link to your computer". Working means the backup is good.</li>
+      <li>Tap Copy the results and paste them into a message to whoever helps you.</li>
+      <li>Turn Wi-Fi back on the same way.</li>
+    </ol>
+  </div>
+</div>
+<div class="nowbar" id="nowbar" role="region" aria-label="Now playing" hidden>
+  <span class="gw-badge gw-badge--live" id="nowbarBadge"><span class="gw-badge__shape" aria-hidden="true"></span><span id="nowbarWord">Live</span></span>
+  <span class="nowbar-text" id="nowbarText" aria-live="polite"></span>
+  <button type="button" class="btn stopbtn" id="nowbarStop" data-icon="power">Stop</button>
+</div>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/phone.js"></script>
+</body>
+</html>
