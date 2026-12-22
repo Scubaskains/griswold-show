@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Griswold owners</title>
+<!-- The owners' page (owners, Dec 21, 2026): every Griswold that checks in
+     (relay/worker.js /checkin), and whether its show is on. Only for the two
+     owners: the list comes from the go-between only with the owners' code. -->
+<link rel="stylesheet" href="../remote/css/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-000); color: var(--ink); font: 17px/1.45 var(--font-sans); }
+  header { padding: var(--space-6) var(--space-4) var(--space-4); max-width: 1100px; margin: 0 auto; }
+  h1 { font: 400 30px/1.1 var(--font-display); margin: 0 0 var(--space-2); color: var(--red); }
+  .sub { color: var(--ink-muted); margin: 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 var(--space-4) var(--space-12); }
+  .card { background: var(--surface-100); border: var(--border-hair) solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); margin-bottom: var(--space-4); box-shadow: var(--lift); }
+  .btn { font: 600 16px var(--font-sans); border: var(--border-control) solid var(--line-strong); background: var(--surface-100); color: var(--ink); border-radius: var(--radius-sm); padding: 10px 16px; cursor: pointer; min-height: 44px; }
+  .btn.primary { background: var(--amber); color: var(--on-amber); border-color: var(--filament); box-shadow: var(--glow-amber); }
+  .btn:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  input { font: 18px var(--font-sans); padding: 10px 12px; border: var(--border-control) solid var(--line-strong); border-radius: var(--radius-sm); min-width: 260px; }
+  .row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+  .totals { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+  .total { background: var(--surface-100); border: var(--border-hair) solid var(--line); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); min-width: 150px; }
+  .total b { display: block; font: 400 30px/1 var(--font-display); }
+  .house { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); }
+  .house h2 { margin: 0; font-size: 21px; }
+  .state { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .on .dot { background: var(--green); } .open .dot { background: var(--blue); } .off .dot { background: var(--line-strong); } .warn .dot { background: var(--red); }
+  .facts { color: var(--ink-muted); font-size: 15px; grid-column: 1 / -1; }
+  .muted { color: var(--ink-muted); }
+  .err { color: var(--red); font-weight: 600; }
+  .link { background: none; border: 0; color: var(--blue); text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Griswold owners</h1>
+  <p class="sub">Every Griswold that has checked in, and if its show is on. For the two owners only.</p>
+</header>
+<main>
+  <div class="card" id="codeBox" hidden>
+    <p><b>Type the owners' code.</b> This computer remembers it.</p>
+    <div class="row"><input id="code" autocomplete="off" aria-label="Owners' code"><button class="btn primary" id="go">Show the list</button></div>
+    <p class="err" id="codeErr" hidden></p>
+  </div>
+  <div id="board" hidden>
+    <div class="totals" id="totals"></div>
+    <p class="row muted"><span id="updated"></span><button class="link" id="forgetCode">Forget the code on this computer</button></p>
+    <div id="list"></div>
+    <p class="muted">Coming later: if each subscription is paid up.</p>
+  </div>
+</main>
+<script>
+const API = 'https://griswold-relay.griswold-a68075.workers.dev/owners';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ago = ms => { const m = Math.round(ms / 60000); if (m < 1) return 'just now'; if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago'); const h = Math.round(m / 60); if (h < 48) return h + (h === 1 ? ' hour ago' : ' hours ago'); return Math.round(h / 24) + ' days ago'; };
+const ED = { free: 'Free', home: 'Home', pro: 'Pro' }, OS = { win32: 'Windows', darwin: 'Mac', linux: 'Linux' };
+const OPEN = 15 * 60000; // checks in at least every 10 minutes while open
+let code = localStorage.getItem('griswold-owners-code') || '';
+
+async function ask(body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ k: code, ...body }) });
+  if (r.status === 403) throw Object.assign(new Error('That code is not right.'), { wrong: true });
+  if (!r.ok) throw new Error('The list did not load. Try again in a minute.');
+  return r.json();
+}
+function stateOf(x, now) {
+  const open = now - x.seen < OPEN;
+  if (open && x.show) return ['on', x.song ? 'Show on: ' + x.song : 'Show on'];
+  if (open && x.calm) return ['on', 'Calm lights on'];
+  if (open) return ['open', 'Griswold open, show off'];
+  return ['off', 'Not seen ' + ago(now - x.seen) + '. Griswold closed or the computer is off.'];
+}
+async function load() {
+  try {
+    const { now, list } = await ask({});
+    $('#codeBox').hidden = true; $('#board').hidden = false;
+    list.sort((a, b) => b.seen - a.seen);
+    const open = list.filter(x => now - x.seen < OPEN), on = open.filter(x => x.show || x.calm);
+    const week = list.filter(x => now - x.first < 7 * 864e5);
+    $('#totals').innerHTML = [[list.length, 'Griswolds'], [on.length, 'Shows on now'], [open.length, 'Open now'], [week.length, 'New this week']].map(([n, w]) => `<div class="total"><b>${n}</b>${w}</div>`).join('');
+    $('#updated').textContent = 'Updated ' + new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. It updates by itself every minute.';
+    $('#list').innerHTML = list.length ? list.map(x => {
+      const [cls, words] = stateOf(x, now);
+      const facts = [ED[x.edition] || x.edition, (x.lights || 0).toLocaleString() + ' lights', x.props + ' props', x.songs + ' songs', OS[x.platform] || x.platform, x.version && 'version ' + x.version,
+        x.scheduled ? 'nightly schedule on' : 'no nightly schedule', x.showSeen ? 'last show ' + ago(now - x.showSeen) : 'no show yet', 'first seen ' + new Date(x.first).toLocaleDateString()].filter(Boolean).join(' · ');
+      return `<div class="card house"><h2>${esc(x.house || 'No house name')}</h2><button class="link" data-forget="${esc(x.id)}">Take off the list</button><span class="state ${cls}"><span class="dot"></span>${esc(words)}</span><span></span><div class="facts">${esc(facts)}</div></div>`;
+    }).join('') : '<div class="card">No Griswold has checked in yet. A computer shows up here once it has the update and Griswold is open.</div>';
+  } catch (e) {
+    if (e.wrong) { code = ''; localStorage.removeItem('griswold-owners-code'); showCode('That code is not right.'); }
+    else $('#updated').textContent = e.message;
+  }
+}
+function showCode(err) { $('#board').hidden = true; $('#codeBox').hidden = false; $('#codeErr').hidden = !err; $('#codeErr').textContent = err || ''; $('#code').focus(); }
+$('#go').addEventListener('click', () => { code = $('#code').value.trim(); if (!code) return; localStorage.setItem('griswold-owners-code', code); load(); });
+$('#code').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click(); });
+$('#forgetCode').addEventListener('click', () => { code = ''; localStorage.removeItem('griswold-owners-code'); showCode(); });
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-forget]'); if (!b) return;
+  if (!confirm('Take this Griswold off the list? It comes back the next time it checks in.')) return;
+  try { await ask({ forget: b.dataset.forget }); } catch { /* shown on reload */ }
+  load();
+});
+if (code) load(); else showCode();
+setInterval(() => { if (code) load(); }, 60000);
+</script>
+</body>
+</html>
