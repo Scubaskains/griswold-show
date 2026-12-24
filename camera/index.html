@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Griswold camera</title>
+<!-- The phone as the camera for "Map my lights with a camera" (owner, Dec 24,
+     2026, Home `cameraMap`, PPD section 16). Opened from the QR code on the
+     computer. Pictures go only to that computer, and are never saved here. -->
+<style>
+@font-face{font-family:"Bungee";src:url(../fonts/Bungee-Regular.ttf) format("truetype"),url(../viewer/fonts/Bungee-Regular.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"Archivo";src:url(../fonts/archivo.woff2) format("woff2"),url(../viewer/fonts/archivo.woff2) format("woff2");font-weight:400 800;font-display:swap}
+:root{--bg:#fbf5ea;--card:#fff;--line:#dccfb8;--ink:#1c140c;--muted:#5e5243;--amber:#ffb21a;--on-amber:#1f1300;--red:#c8102e;--focus:#1559d6;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 Archivo,"Helvetica Neue",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:14px 16px 40px}
+h1{font:400 24px/1.1 Bungee,Impact,"Arial Black",sans-serif;margin:4px 0 8px;color:var(--red)}
+p{margin:0 0 10px}
+.small{font-size:15px;color:var(--muted)}
+#say{font-weight:700;font-size:20px}
+video{display:block;width:100%;max-height:62vh;object-fit:contain;background:#0b0906;border-radius:12px;margin:10px 0}
+button{font:inherit;font-weight:700;font-size:20px;border-radius:999px;border:2px solid #8f5500;background:var(--amber);color:var(--on-amber);padding:12px 26px;min-height:56px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.bar{height:14px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .3s}
+</style>
+</head>
+<body>
+<main>
+  <h1>Griswold camera</h1>
+  <p id="say" role="status">Getting ready...</p>
+  <p class="small" id="more"></p>
+  <video id="video" playsinline muted hidden></video>
+  <div class="bar" id="bar" hidden><i></i></div>
+  <button id="go" hidden>Turn on the camera</button>
+  <p class="small">Pictures go only to your Griswold computer. Nothing is saved on this phone or the website.</p>
+</main>
+<script src="camera.js"></script>
+</body>
+</html>
