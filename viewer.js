@@ -4,6 +4,19 @@
   const $ = s => document.querySelector(s);
   const params = new URLSearchParams(location.search);
   const code = (params.get('h') || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  // Or tonight's short code, typed from the lights (owner, Dec 26): ?c=SNOW42.
+  const cleanShort = v => String(v || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const short = code ? '' : cleanShort(params.get('c'));
+  function askCode(text) {
+    $('#box').hidden = true; $('#suggestBox').hidden = true; $('#charityBox').hidden = true;
+    $('#status').textContent = text; $('#codeBox').hidden = false; $('#nearBox').hidden = false;
+  }
+  $('#codeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = cleanShort($('#codeText').value);
+    if (!/^[a-z]{3,8}[0-9]{2}$/.test(v)) { askCode('A code is a word and 2 numbers, like SNOW42. Look at the lights again.'); $('#codeText').focus(); return; }
+    const q = new URLSearchParams(location.search); q.delete('h'); q.set('c', v); location.search = q.toString();
+  });
   // Test hook: ?peer=host:port uses a local PeerJS server instead of the free one.
   const p = params.get('peer');
   const opts = p ? { host: p.split(':')[0], port: +p.split(':')[1] || 9000, path: '/', secure: false, debug: 0 } : { debug: 0 };
@@ -20,13 +33,43 @@
   }
   const status = t => { $('#status').textContent = t; };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  if (!code) { status('This link is missing the house code. Scan the sign again.'); return; }
+  const RELAY = params.get('relay') === 'off' ? '' : params.get('relay') || 'wss://griswold-relay.griswold-a68075.workers.dev/';
+  // Light shows near me (owner, Dec 26, Home `viewerNearby`): asks the phone where
+  // it is, only after a tap (or the button on griswoldmania.com), and never keeps it.
+  function nearSay(t) { $('#nearMsg').textContent = t; }
+  function findNear() {
+    if (!navigator.geolocation) return nearSay('This phone cannot share where it is. Type the code from the lights instead.');
+    $('#nearGo').disabled = true; $('#nearList').innerHTML = ''; nearSay('Your phone may ask if this page can use your location. Tap Allow.');
+    navigator.geolocation.getCurrentPosition(async pos => {
+      nearSay('Looking for light shows...');
+      let r = null;
+      try { r = await (await fetch(RELAY.replace(/^ws/, 'http') + 'near', { method: 'POST', body: JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude }) })).json(); } catch (e) { /* no answer */ }
+      $('#nearGo').disabled = false; $('#nearGo').textContent = 'Look again';
+      if (r && r.slow) return nearSay('That is a lot of looking. Wait 10 minutes, then try again.');
+      if (!r || !r.shows) return nearSay('No answer right now. Check your signal and try again.');
+      if (!r.shows.length) return nearSay('No shows on the list near you yet. See lights with a code? Type it below.');
+      nearSay(r.shows.length === 1 ? 'Found 1 light show near you.' : 'Found ' + r.shows.length + ' light shows near you.');
+      const q = new URLSearchParams(location.search); q.delete('near'); q.delete('h');
+      $('#nearList').innerHTML = r.shows.map(s => {
+        q.set('c', String(s.code || '').toLowerCase());
+        const map = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(Number(s.lat) + ',' + Number(s.lon));
+        return '<li class="near"><b>' + esc(s.name) + '</b><span class="small">' + (s.miles < 0.2 ? 'Right here' : esc(s.miles) + (s.miles === 1 ? ' mile' : ' miles') + ' away') + (s.show ? '. <strong>The show is on.</strong>' : '. The show is off right now.') + (s.radio ? ' Tune to ' + esc(s.radio) + ' FM.' : '') + '</span><span class="small">' + esc(s.address) + '</span><span class="nearbtns">'
+          + (s.code ? '<a class="btnlink" href="?' + esc(q.toString()) + '">Pick a song</a>' : '') + '<a class="btnlink plain" target="_blank" rel="noopener noreferrer" href="' + esc(map) + '">Directions</a></span>'
+          + (s.show && !s.code ? '<span class="small">You can pick a song when you get there.</span>' : '') + '</li>';
+      }).join('');
+    }, err => {
+      $('#nearGo').disabled = false;
+      nearSay(err.code === 1 ? 'Your phone said no to sharing your location. You can still type the code from the lights.' : 'Your phone could not tell where it is. Try again, or type the code from the lights.');
+    }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
+  }
+  $('#nearGo').addEventListener('click', findNear);
+  if (!code && !short) { askCode('Find a light show near you, or type the code you see on the lights.'); if (params.has('near')) findNear(); return; }
+  if (short && !/^[a-z]{3,8}[2-9]{2}$/.test(short)) { askCode('That code did not work. Look at the lights and type it again.'); return; }
 
-  // Our own go-between first (owner, Dec 21, 2026: some phone companies block
+  // (The go-between's address is set above.) Our own go-between first (owner, Dec 21, 2026: some phone companies block
   // the direct line). The direct PeerJS line is only for houses that have not
   // updated yet. Test hook: ?relay=<wss address>, or ?relay=off.
-  const RELAY = params.get('relay') === 'off' ? '' : params.get('relay') || 'wss://griswold-relay.griswold-a68075.workers.dev/';
-  let ws = null, link = '', wsRetry = 1500, wsTimer = null, wsPing = null, useDirect = !RELAY;
+  let ws = null, link = '', wsRetry = 1500, wsTimer = null, wsPing = null, useDirect = !RELAY && !short; // a short code only works on the go-between
   let peer = null, conn = null, retry = 1500, msgTimer = null, laterTimer = null;
   const linked = () => link === 'relay' ? !!(ws && ws.readyState === 1) : !!(conn && conn.open);
   const send = m => {
@@ -43,7 +86,7 @@
     if (!RELAY || ws || offline()) return;
     clearTimeout(wsTimer); wsTimer = null;
     let w;
-    try { w = ws = new WebSocket(RELAY + 'view/' + code); } catch (e) { ws = null; useDirect = true; return; }
+    try { w = ws = new WebSocket(RELAY + (short ? 'tonight/' + short : 'view/' + code)); } catch (e) { ws = null; useDirect = !short; return; }
     // No answer in time: the direct line gets a try too, and this tries again.
     const slow = setTimeout(() => { if (ws === w && w.readyState !== 1) { try { w.close(); } catch (x) { /* fine */ } } }, 10000);
     w.onopen = () => { clearTimeout(slow); clearInterval(wsPing); wsPing = setInterval(() => { try { w.send('ping'); } catch (x) { /* fine */ } }, 25000); };
@@ -54,6 +97,7 @@
         if (m.on) { if (!(link === 'peer' && conn && conn.open)) useRelay(); }
         else {
           // The house is not on the go-between: maybe it has not updated, so try the direct line.
+          if (short) { link = ''; $('#box').hidden = true; status(NO_SHOW); return; } // the go-between says when it is back
           useDirect = true;
           if (link === 'relay') { link = ''; $('#box').hidden = true; status(NO_SHOW); }
           if (!linked()) connect();
@@ -62,12 +106,14 @@
       }
       if (link === 'relay') show(m);
     };
-    w.onclose = () => {
+    w.onclose = ev => {
       clearTimeout(slow); if (ws !== w) return;
-      ws = null; clearInterval(wsPing); useDirect = true;
+      ws = null; clearInterval(wsPing); useDirect = !short;
+      if (ev.code === 4404) { link = ''; ended = true; return askCode('That code did not work. Look at the lights and type it again. The code is new every day.'); }
+      if (ev.code === 4429) { link = ''; ended = true; return askCode('Too many wrong codes. Wait 10 minutes, then try again.'); }
       if (link === 'relay') { link = ''; $('#box').hidden = true; status(offline() ? NO_PHONE_NET : 'Lost touch with the show. Trying again by itself...'); }
       wsTimer = setTimeout(() => { wsTimer = null; relayConnect(); }, wsRetry); wsRetry = Math.min(15000, wsRetry * 1.6);
-      if (!linked()) connect();
+      if (!linked() && !short) connect();
     };
   }
   function useRelay() {
@@ -76,7 +122,9 @@
     if (peer) { try { peer.destroy(); } catch (x) { /* fine */ } peer = null; conn = null; }
     send({ t: 'hi', phone });
   }
+  let ended = false; // a short code that did not work: wait for a new one, do not keep trying
   function connect() {
+    if (ended) return;
     clearTimeout(laterTimer); laterTimer = null;
     if (offline()) { $('#box').hidden = true; status(NO_PHONE_NET); return later(); }
     relayConnect();

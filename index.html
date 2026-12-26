@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Pick the next song</title>
-<!-- The page viewers at the curb open from the QR code on the yard sign
+<!-- The page viewers at the curb open from the QR code on the yard sign,
+     or by typing the code on the lights (Home `viewerCode`)
      (Home `viewerPicks`, PPD section 23). It holds only buttons: no songs,
      photos or house details. It talks to that house's show computer over
      PeerJS, on a link only for viewers. -->
@@ -38,11 +39,17 @@ button.inline{border-color:var(--green);color:var(--green);background:var(--card
 .tag{font-size:14px;font-weight:700;color:var(--muted)}
 .sparkle{display:flex;align-items:center;gap:14px}
 .suggest{display:flex;gap:8px}
+#codeText{font-size:24px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+#codeForm label{display:block;margin-bottom:8px}
 .suggest input{flex:1;min-width:0;font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;color:inherit}
 .suggest input:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
 button.big{font-size:20px;padding:12px 26px;min-height:56px}
 .btnlink{display:inline-block;text-decoration:none;font-weight:700;border-radius:999px;border:2px solid var(--green);background:var(--green);color:#fff;padding:12px 20px}
 .btnlink:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+li.near{display:grid;gap:4px;padding:14px 0;border-top:1px solid var(--line)}
+li.near b{font-size:20px}
+.nearbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btnlink.plain{background:var(--card);color:var(--green)}
 li.msg{padding:6px 0;border-top:1px solid var(--line)}
 li.msg:first-child{border-top:0}
 li.msg button{width:100%;text-align:left;border-radius:12px}
@@ -53,6 +60,8 @@ li.msg button{width:100%;text-align:left;border-radius:12px}
 <main>
   <h1>Pick the next song</h1>
   <p class="small" id="status" role="status">Finding the show...</p>
+  <section id="nearBox" hidden><div class="card"><button class="primary big" id="nearGo">Find light shows near me</button><p class="small" id="nearMsg" role="status">Your phone's location is only used to look. It is not saved.</p><ul id="nearList"></ul></div></section>
+  <section id="codeBox" hidden><div class="card"><form id="codeForm"><label for="codeText"><b>Code from the lights</b></label><div class="suggest"><input type="text" id="codeText" maxlength="12" placeholder="SNOW42" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="primary" type="submit">Go</button></div></form></div></section>
   <div id="box" hidden>
     <div class="card now">
       <div><div class="small">Playing now</div><b id="now">...</b><div class="small" id="left"></div></div>
