@@ -29,6 +29,11 @@
       return say('Can you see all your lights?', 'Move the phone until every light fits. Then tap Start and let go. Do not touch the phone while the lights blink.');
     }
     if (ui.s === 'run') { $('#bar i').style.width = (ui.pct || 0) + '%'; return say('Keep the phone still.', 'The lights are blinking. This takes about a minute.'); }
+    if (ui.here && (ui.s === 'done' || ui.s === 'problem')) {
+      // Started from the Griswold page on a phone: finish there. This page can close itself when Griswold opened it.
+      if (window.opener) { go.hidden = false; go.textContent = 'Back to Griswold'; go.dataset.do = 'back'; }
+      return ui.s === 'done' ? say('Got it! You can pick up your phone.', 'Go back to the Griswold page to finish.') : say('That did not work.', 'Go back to the Griswold page to see what to do.');
+    }
     if (ui.s === 'done') return say('Got it! You can pick up your phone.', 'Go back to your computer to finish.');
     if (ui.s === 'problem') return say('That did not work.', 'Look at your computer to see what to do.');
     say('Your phone is ready.', 'Go on with the next step on your computer.');
@@ -122,6 +127,6 @@
   }
   function again() { setTimeout(connect, wait); wait = Math.min(15000, wait * 1.6); }
   window.addEventListener('online', () => { wait = 1500; connect(); });
-  $('#go').addEventListener('click', () => { if ($('#go').dataset.do === 'start') { ui = { s: 'run', pct: 0 }; paint(); tell({ t: 'start' }); } else camera(); });
+  $('#go').addEventListener('click', () => { if ($('#go').dataset.do === 'back') window.close(); else if ($('#go').dataset.do === 'start') { ui = { s: 'run', pct: 0 }; paint(); tell({ t: 'start' }); } else camera(); });
   connect(); paint();
 })();
