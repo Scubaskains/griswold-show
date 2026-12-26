@@ -73,8 +73,14 @@
       if ((c.whiteBalanceMode || []).includes('manual')) a.whiteBalanceMode = 'manual';
       if ((c.focusMode || []).includes('manual')) { a.focusMode = 'manual'; if (c.focusDistance && s.focusDistance) a.focusDistance = s.focusDistance; }
       if (!a.exposureMode) return false;
-      await t.applyConstraints({ advanced: [a] }); return true;
+      await t.applyConstraints({ advanced: [a] }); locked = true; return true;
     } catch (e) { return false; }
+  }
+  // Aiming again, maybe from another spot: let the camera focus and set its brightness for what it sees now.
+  let locked = false;
+  async function unlock() {
+    const t = locked && stream && stream.getVideoTracks()[0]; locked = false; if (!t || !t.getCapabilities) return;
+    try { const c = t.getCapabilities(), a = {}; for (const k of ['exposureMode', 'whiteBalanceMode', 'focusMode']) if ((c[k] || []).includes('continuous')) a[k] = 'continuous'; await t.applyConstraints({ advanced: [a] }); } catch (e) { /* stays as it was */ }
   }
   // Waits for a new picture from the camera.
   const fresh = () => Promise.race([sleep(400), new Promise(r => { if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => r()); else setTimeout(r, 70); })]);
@@ -120,7 +126,7 @@
       if (ws !== w || e.data === 'pong') return;
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (m.t === '_house') { house = !!m.on; if (house) { wait = 1500; ready(); } paint(); }
-      else if (m.t === 'ui') { ui = m; paint(); }
+      else if (m.t === 'ui') { if (m.s === 'aim' && ui.s !== 'aim') unlock(); ui = m; paint(); }
       else asked(m);
     };
     w.onclose = () => { if (ws !== w) return; ws = null; house = false; clearInterval(ping); paint(); again(); };
