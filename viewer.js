@@ -236,6 +236,7 @@
     $('#songs').innerHTML = m.songs.map(s => '<li class="song"><span>' + esc(s.name) + '</span>' + (
       s.playing ? '<span class="tag">Playing now</span>'
         : s.place ? '<button class="inline" data-place="' + s.place + '">' + (s.place === 1 ? 'Up next' : '#' + s.place + ' in line') + '</button>'
+          : s.rest ? '<span class="tag">Just played. Back in ' + s.rest + (s.rest === 1 ? ' song' : ' songs') + '</span>'
           : '<button class="primary" data-pick="' + esc(s.id) + '"' + (s.ok && !m.picked ? '' : ' disabled') + '>Pick</button>') + '</li>').join('');
     $('#voteBox').hidden = m.mode !== 'voting';
     $('#options').innerHTML = m.options.map(s => '<li class="song"><span>' + esc(s.name) + ' <span class="votes">' + s.votes + (s.votes === 1 ? ' vote' : ' votes') + '</span></span><button class="primary" data-vote="' + esc(s.id) + '" aria-pressed="' + (m.voted === s.id) + '"' + (m.voted ? ' disabled' : '') + '>' + (m.voted === s.id ? 'Voted' : 'Vote') + '</button></li>').join('');
