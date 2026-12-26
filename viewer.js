@@ -52,7 +52,7 @@
       const q = new URLSearchParams(location.search); q.delete('near'); q.delete('h');
       $('#nearList').innerHTML = r.shows.map(s => {
         q.set('c', String(s.code || '').toLowerCase());
-        const map = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(Number(s.lat) + ',' + Number(s.lon));
+        const map = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(s.address || Number(s.lat) + ',' + Number(s.lon));
         return '<li class="near"><b>' + esc(s.name) + '</b><span class="small">' + (s.miles < 0.2 ? 'Right here' : esc(s.miles) + (s.miles === 1 ? ' mile' : ' miles') + ' away') + (s.show ? '. <strong>The show is on.</strong>' : '. The show is off right now.') + (s.radio ? ' Tune to ' + esc(s.radio) + ' FM.' : '') + '</span><span class="small">' + esc(s.address) + '</span><span class="nearbtns">'
           + (s.code ? '<a class="btnlink" href="?' + esc(q.toString()) + '">Pick a song</a>' : '') + '<a class="btnlink plain" target="_blank" rel="noopener noreferrer" href="' + esc(map) + '">Directions</a></span>'
           + (s.show && !s.code ? '<span class="small">You can pick a song when you get there.</span>' : '') + '</li>';
